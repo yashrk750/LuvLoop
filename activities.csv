@@ -1,0 +1,11 @@
+id,activity,points,category
+1,Send a thoughtful message,10,Thoughtful
+2,Give a genuine compliment,10,Thoughtful
+3,Remember a small detail,10,Thoughtful
+4,Plan a simple date,30,Date
+5,Plan a creative date,40,Date
+6,Organize a surprise date,50,Date
+7,Spend a full day together,60,Date
+8,Make a handmade gift,60,Creative
+9,Learn a new skill to make something for your partner,50,Creative
+10,Watch something your partner recommends,10,Experience
