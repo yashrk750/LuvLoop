@@ -4,13 +4,13 @@ A mobile-friendly, private couples scoreboard. Partners award each other points,
 
 ## Run locally
 
-Install Node.js 24 or newer. Open this folder in Cursor, then use its terminal:
+Install Node.js 24. Run `npm install` once in this folder, then use its terminal:
 
 ```powershell
 node server.js
 ```
 
-Open the address printed in the terminal, usually [http://127.0.0.1:3000](http://127.0.0.1:3000), in your desktop browser. If port 3000 is busy, LuvLoop tries the next available port. No package installation or AI API key is needed.
+Open the address printed in the terminal, usually [http://127.0.0.1:3000](http://127.0.0.1:3000), in your desktop browser. If port 3000 is busy, LuvLoop tries the next available port. No AI API key is needed.
 On Windows, you can also double-click `run-luvloop.cmd`. Keep the terminal window open while using the site.
 
 ## Accounts and data
@@ -25,7 +25,17 @@ The demo creates a separate sample couple. Use **Switch partner** to try both si
 
 The default server listens on the local computer only. For a temporary trusted Wi-Fi test, start it with `$env:HOST="0.0.0.0"; node server.js` and open the computer's LAN IP and port 3000 on both phones. The computer must remain running. Use a trusted network for testing.
 
-For ongoing access from anywhere, deploy the Node server to a host with HTTPS and persistent storage. Set `LUVLOOP_DATA_DIR` to the persistent directory, `PORT` to the host-provided port, `HOST` to `0.0.0.0`, and `COOKIE_SECURE=1` when served over HTTPS. This local prototype has no password-reset email or managed hosting. Review deployment requirements before putting real accounts online.
+## Deploy on Vercel
+
+1. Create or connect a dedicated Postgres database, for example through the Neon integration in Vercel Marketplace.
+2. In the Vercel project, add the database connection string as `DATABASE_URL` under **Settings → Environment Variables**. Select the environments you intend to deploy. Keep the value private.
+3. Set the project root to this LuvLoop folder if the repository contains other folders. Use the included `vercel.json` and redeploy the updated code.
+
+The first API request creates the `luvloop` schema and starter activities in Postgres. The database role needs permission to create that schema. Use separate databases or branches for preview and production if you want separate data.
+
+Local SQLite data is not automatically uploaded or migrated to Postgres. Existing local accounts will not appear in the hosted database. This project has no password-reset email.
+
+For a non-Vercel Node host with persistent storage, set `LUVLOOP_DATA_DIR` to the persistent directory, `PORT` to the host-provided port, `HOST` to `0.0.0.0`, and `COOKIE_SECURE=1` when served over HTTPS.
 
 ## Scoring
 
@@ -35,7 +45,9 @@ Awards are 2–60 points, with required activity details. Only the other partner
 
 ## Files
 
-- `server.js` — HTTP server, SQLite data and account flows
+- `server.js` — local HTTP server
+- `lib/` — shared API and SQLite/Postgres data access
+- `api/index.js`, `vercel.json` — Vercel function and routing
 - `index.html`, `app.js`, `style.css` — responsive website
 - `activities.csv` — initial activity list
 - `smoke-test.js` — local functional checks
