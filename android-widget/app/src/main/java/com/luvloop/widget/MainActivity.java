@@ -1,164 +1,113 @@
 package com.luvloop.widget;
 
 import android.app.Activity;
-import android.graphics.Color;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import android.widget.Toast;
 
 public final class MainActivity extends Activity {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private LinearLayout page;
-    private EditText email, password;
-    private TextView status;
-    private Button action;
+    private static final int PICK_PHOTO = 601;
+    private WebView web;
+    private ValueCallback<Uri[]> fileChoice;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(255, 245, 247));
         getWindow().setNavigationBarColor(Color.rgb(255, 245, 247));
-        int systemUiFlags = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (android.os.Build.VERSION.SDK_INT >= 26) systemUiFlags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        getWindow().getDecorView().setSystemUiVisibility(systemUiFlags);
-        showLogin();
-        if (SessionStore.read(this) != null) showConnected("Signed in. Your widget is ready to refresh.");
-    }
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (android.os.Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
 
-    private void showLogin() {
-        page = new LinearLayout(this);
+        LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setGravity(Gravity.CENTER_VERTICAL);
-        page.setPadding(dp(28), dp(24), dp(28), dp(24));
         page.setBackgroundColor(Color.rgb(255, 245, 247));
-
-        TextView title = new TextView(this);
-        title.setText("LuvLoop widget");
-        title.setTextColor(Color.rgb(141, 32, 74));
-        title.setTextSize(28);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        page.addView(title, matchWrap());
-
-        TextView intro = new TextView(this);
-        intro.setText("Sign in to pin your shared monthly scores to your Android home screen.");
-        intro.setTextColor(Color.rgb(119, 87, 99));
-        intro.setTextSize(15);
-        intro.setPadding(0, dp(8), 0, dp(18));
-        page.addView(intro, matchWrap());
-
-        email = new EditText(this);
-        email.setSingleLine(true);
-        email.setHint("Email");
-        email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        if (android.os.Build.VERSION.SDK_INT >= 26) email.setAutofillHints("emailAddress");
-        page.addView(email, matchWrap());
-
-        password = new EditText(this);
-        password.setSingleLine(true);
-        password.setHint("Password");
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        if (android.os.Build.VERSION.SDK_INT >= 26) password.setAutofillHints("password");
-        page.addView(password, matchWrap());
-
-        status = new TextView(this);
-        status.setTextColor(Color.rgb(141, 32, 74));
-        status.setTextSize(14);
-        status.setPadding(0, dp(8), 0, dp(8));
-        page.addView(status, matchWrap());
-
-        action = new Button(this);
-        action.setText("Sign in");
-        action.setOnClickListener(view -> signIn());
-        page.addView(action, matchWrap());
-        setContentView(page);
-    }
-
-    private void showConnected(String message) {
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setGravity(Gravity.CENTER_VERTICAL);
-        page.setPadding(dp(28), dp(24), dp(28), dp(24));
-        page.setBackgroundColor(Color.rgb(255, 245, 247));
-
-        TextView title = new TextView(this);
-        title.setText("Your widget is connected 💗");
-        title.setTextColor(Color.rgb(141, 32, 74));
-        title.setTextSize(24);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        page.addView(title, matchWrap());
-
-        status = new TextView(this);
-        status.setText(message + "\n\nTo add it: long-press an empty spot on your home screen, choose Widgets, find LuvLoop, then drag the score widget into place.");
-        status.setTextColor(Color.rgb(119, 87, 99));
-        status.setTextSize(15);
-        status.setPadding(0, dp(12), 0, dp(20));
-        page.addView(status, matchWrap());
-
-        Button refresh = new Button(this);
-        refresh.setText("Refresh score");
-        refresh.setOnClickListener(view -> {
-            status.setText("Refreshing your score…");
-            worker.execute(() -> {
-                WidgetUpdater.refresh(this);
-                runOnUiThread(() -> status.setText("Score refreshed. The home-screen widget can take a moment to redraw."));
-            });
+        page.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
         });
-        page.addView(refresh, matchWrap());
 
-        Button openSite = new Button(this);
-        openSite.setText("Open LuvLoop website");
-        openSite.setOnClickListener(view -> openWebsite());
-        page.addView(openSite, matchWrap());
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), 0, dp(8), 0);
+        TextView title = new TextView(this);
+        title.setText("LuvLoop");
+        title.setTextColor(Color.rgb(141, 32, 74));
+        title.setTextSize(18);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button widget = new Button(this);
+        widget.setText("Widget setup");
+        widget.setTextColor(Color.rgb(141, 32, 74));
+        widget.setOnClickListener(view -> startActivity(new Intent(this, WidgetSettingsActivity.class)));
+        bar.addView(widget, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        Button signOut = new Button(this);
-        signOut.setText("Sign out of widget");
-        signOut.setOnClickListener(view -> {
-            SessionStore.clear(this);
-            WidgetUpdater.update(this, null, "Open LuvLoop and sign in to connect this widget.");
-            showLogin();
-        });
-        page.addView(signOut, matchWrap());
-        setContentView(page);
-        worker.execute(() -> WidgetUpdater.refresh(this));
-    }
-
-    private void signIn() {
-        String typedEmail = email.getText().toString().trim();
-        String typedPassword = password.getText().toString();
-        if (typedEmail.isEmpty() || typedPassword.isEmpty()) {
-            status.setText("Enter your email and password.");
-            return;
-        }
-        action.setEnabled(false);
-        status.setText("Signing in securely…");
-        worker.execute(() -> {
-            try {
-                String cookie = WidgetApi.login(typedEmail, typedPassword);
-                SessionStore.save(this, cookie);
-                WidgetUpdater.refresh(this);
-                runOnUiThread(() -> showConnected("Signed in. Your score is ready."));
-            } catch (Exception error) {
-                runOnUiThread(() -> {
-                    status.setText(error.getMessage() == null ? "Could not sign in. Try again." : error.getMessage());
-                    action.setEnabled(true);
-                });
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("https".equalsIgnoreCase(uri.getScheme()) && "luvloop-me.vercel.app".equalsIgnoreCase(uri.getHost())) return false;
+                if ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                    catch (ActivityNotFoundException error) { Toast.makeText(MainActivity.this, "No browser available.", Toast.LENGTH_SHORT).show(); }
+                }
+                return true;
             }
         });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileChoice != null) fileChoice.onReceiveValue(null);
+                fileChoice = callback;
+                try { startActivityForResult(params.createIntent(), PICK_PHOTO); }
+                catch (ActivityNotFoundException error) { fileChoice = null; callback.onReceiveValue(null); }
+                return true;
+            }
+        });
+        page.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(page);
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(WidgetApi.BASE_URL);
     }
 
-    private void openWebsite() {
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WidgetApi.BASE_URL)));
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_PHOTO && fileChoice != null) {
+            fileChoice.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            fileChoice = null;
+        }
     }
 
-    private LinearLayout.LayoutParams matchWrap() { return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); }
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (web != null) web.saveState(outState);
+    }
+
+    @Override public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        if (fileChoice != null) fileChoice.onReceiveValue(null);
+        if (web != null) { ((ViewGroup) web.getParent()).removeView(web); web.destroy(); }
+        super.onDestroy();
+    }
+
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }

@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.widget.RemoteViews;
 
 final class WidgetUpdater {
@@ -42,7 +41,7 @@ final class WidgetUpdater {
             views.setTextViewText(R.id.widget_partner_score, score.partnerScore + " pts");
             views.setTextViewText(R.id.widget_leader, score.leader);
         }
-        Intent openIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(WidgetApi.BASE_URL));
+        Intent openIntent = new Intent(context, MainActivity.class);
         PendingIntent open = PendingIntent.getActivity(context, 4101, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent refreshIntent = new Intent(context, WidgetUpdateReceiver.class).setAction(WidgetUpdateReceiver.ACTION_REFRESH);
         PendingIntent refresh = PendingIntent.getBroadcast(context, 4102, refreshIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
