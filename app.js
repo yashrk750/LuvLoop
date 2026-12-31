@@ -16,7 +16,7 @@ const icon = n => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(p
 const brand = () => '<div class="brand"><img class="brandmark" src="/logo.png" alt=""><span class="wordmark"><span class="luv">Luv</span><span class="loop">Loop</span></span></div>';
 const art = () => '<svg class="art" viewBox="0 0 440 310" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g transform="rotate(-11 200 145)"><path d="M200 243C159 213 88 169 88 111c0-53 69-67 112-15 43-52 112-38 112 15 0 58-71 102-112 132Z" fill="#f7b7cb" stroke="#8d2456" stroke-width="2.5"/><path d="M200 230c-38-29-100-69-100-118 0-43 58-52 100-2 42-50 100-41 100 2 0 49-62 89-100 118Z" fill="none" stroke="#ee3a78" stroke-width="1.2"/></g><g transform="rotate(15 265 175)"><path d="M265 263c-32-24-91-59-91-103 0-40 54-51 91-9 37-42 91-31 91 9 0 44-59 79-91 103Z" fill="#f3c4de" fill-opacity=".9" stroke="#8d3d78" stroke-width="2.5"/><path d="M265 251c-29-22-79-53-79-91 0-31 45-39 79 3 34-42 79-34 79-3 0 38-50 69-79 91Z" fill="none" stroke="#c46aa0" stroke-width="1.2"/></g><g fill="none" stroke="#d43774" stroke-width="1.8" stroke-linecap="round"><path d="M55 88v18m-9-9h18M360 58v22m-11-11h22M382 197v13m-6-6h12"/><path d="M64 220c-16 8-23 20-14 31 12 16 49 13 78 3" stroke-dasharray="3 6"/></g><circle cx="80" cy="61" r="3" fill="#ee3a78"/><circle cx="378" cy="111" r="3" fill="#c46aa0"/></svg>';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state = {user:null}, page = 'dashboard', authMode = 'login', historyMonth = '';
+let state = {user:null}, page = 'dashboard', authMode = 'login', historyMonth = '', historyData = null;
 const app = document.querySelector('#app'), overlay = document.querySelector('#overlay');
 async function api(route, data) {
   const response = await fetch('/api/'+route, data === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -48,12 +48,13 @@ function auth() {
 const partner = () => state.partners?.find(p=>p.id!==state.user.id);
 const monthLabel = m => new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T12:00:00Z'));
 const dateLabel = d => new Intl.DateTimeFormat('en',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(d));
-const score = (id,m) => state.awards.filter(a=>a.receiver_id===id && a.created.startsWith(m)).reduce((n,a)=>n+a.points,0);
+const score = (id,m) => m===state.month ? Number(state.scores?.find(row=>row.receiver_id===id)?.current||0) : historyData?.month===m ? Number(historyData.totals.find(row=>row.receiver_id===id)?.total||0) : 0;
 function avatar(p,alt=false) { return '<div class="avatar '+(alt?'alt':'')+'">'+esc(p?.name?.slice(0,1).toUpperCase() || '?')+'</div>'; }
 function scoreCard(p,alt=false) {
   const n=score(p.id,state.month), other=state.partners.find(x=>x.id!==p.id);
   const total=n+(other?score(other.id,state.month):0);
-  return '<article class="score-card '+(alt?'alt':'')+'"><div class="row">'+avatar(p,alt)+'<h3>'+esc(p.name)+(p.id===state.user.id?' · You':'')+'</h3></div><div class="points">'+n+'</div><small>points this month</small><div class="track"><i style="width:'+(total?100*n/total:0)+'%"></i></div><small>'+state.awards.filter(a=>a.receiver_id===p.id).reduce((sum,a)=>sum+a.points,0)+' lifetime points</small></article>';
+  const lifetime=Number(state.scores?.find(row=>row.receiver_id===p.id)?.lifetime||0);
+  return '<article class="score-card '+(alt?'alt':'')+'"><div class="row">'+avatar(p,alt)+'<h3>'+esc(p.name)+(p.id===state.user.id?' · You':'')+'</h3></div><div class="points">'+n+'</div><small>points this month</small><div class="track"><i style="width:'+(total?100*n/total:0)+'%"></i></div><small>'+lifetime+' lifetime points</small></article>';
 }
 function entries(items, manage=false) {
   if(!items.length) return '<div class="empty">No activity yet. Your thoughtful moments will appear here.</div>';
@@ -101,10 +102,11 @@ function activities() {
   }).join('')+'<p class="muted share-note">Adds, edits, and deletes are shared with your partner. Past awards keep their original story until you edit them in History.</p>';
 }
 function history() {
-  const months=[...new Set([state.month,...state.awards.map(a=>a.created.slice(0,7))])].sort().reverse();
+  const months=[...new Set([state.month,...(state.historyMonths||[])])].sort().reverse();
   if(!months.includes(historyMonth)) historyMonth=state.month;
-  const items=state.awards.filter(a=>a.created.startsWith(historyMonth));
-  const totals=state.partners.map(p=>({...p,total:score(p.id,historyMonth)}));
+  const loaded=historyData?.month===historyMonth;
+  const items=loaded?historyData.items:[];
+  const totals=state.partners.map(p=>({...p,total:loaded?Number(historyData.totals.find(row=>row.receiver_id===p.id)?.total||0):0}));
   const max=Math.max(0,...totals.map(p=>p.total)), winners=totals.filter(p=>p.total===max&&max>0);
   return '<div class="toolbar"><select class="filter" id="month-filter" aria-label="Filter by month">'+months.map(m=>'<option value="'+m+'" '+(m===historyMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select></div>'+
     '<p class="muted share-note">Editing or deleting points updates the score for both of you.</p>'+
@@ -112,7 +114,12 @@ function history() {
       (winners.some(p=>p.id===state.user.id)&&!state.rewards.some(r=>r.month===historyMonth&&r.proposer_id===state.user.id)?'<div class="toolbar"><button class="secondary" data-action="reward">Suggest a reward</button></div>':'')+'</div>':'')+
     state.rewards.filter(r=>r.month===historyMonth).map(r=>'<div class="result"><h3>'+icon('gift')+' Reward suggestion</h3><p>'+esc(r.text)+' · '+esc(r.status)+'</p>'+
       (r.status==='pending'&&r.proposer_id!==state.user.id?'<div class="toolbar"><button class="secondary" data-action="accept" data-id="'+r.id+'">Accept</button><button class="quiet" data-action="decline" data-id="'+r.id+'">Decline</button></div>':'')+'</div>').join('')+
-    '<div class="panel">'+entries(items,true)+'</div>';
+    '<div class="panel">'+(loaded?entries(items,true):'<div class="empty">Loading activity history…</div>')+(loaded&&historyData.hasMore?'<div class="toolbar"><button class="secondary" data-action="history-more">Load older activity</button></div>':'')+'</div>';
+}
+async function loadHistory(selectedMonth, append=false) {
+  const offset=append&&historyData?.month===selectedMonth?historyData.items.length:0;
+  const result=await api('history?month='+encodeURIComponent(selectedMonth)+'&offset='+offset);
+  historyData={month:selectedMonth,items:append&&historyData?.month===selectedMonth?[...historyData.items,...result.items]:result.items,hasMore:result.hasMore,totals:result.totals};
 }
 function photoCard(slot, label, on) {
   const preview=on?'<div class="photo-preview" style="background-image:linear-gradient(color-mix(in srgb, var(--page) 30%, transparent), color-mix(in srgb, var(--page) 30%, transparent)), url(\'/api/theme-image/'+slot+'/'+state.theme.updated+'\')"></div>':'<div class="photo-preview empty-preview">No photo yet</div>';
@@ -163,11 +170,11 @@ function showModal(kind, id) {
     title='Delete category'; submit='Delete category';
     content='<input type="hidden" name="category" value="'+esc(id)+'"><p>Remove <strong>'+esc(id)+'</strong> and its activities for both of you? Past awards stay in your history.</p>';
   } else if(kind==='edit-award') {
-    const a=state.awards.find(x=>x.id===Number(id)); if(!a) return;
+    const a=state.awards.find(x=>x.id===Number(id))||historyData?.items.find(x=>x.id===Number(id)); if(!a) return;
     title='Edit points'; submit='Save points';
     content='<input type="hidden" name="id" value="'+a.id+'">'+field('Activity','activity','text','','required maxlength="160" value="'+esc(a.activity)+'"')+categoryField(a.category)+field('Points','points','number','','required min="2" max="60" value="'+a.points+'"')+'<div class="field"><label for="note">Activity details</label><textarea id="note" name="note" required maxlength="500">'+esc(a.note)+'</textarea></div><p class="muted" style="margin-bottom:12px">This changes the score for both of you.</p><button class="quiet danger" type="button" data-action="delete-award" data-id="'+a.id+'">Delete points</button>';
   } else if(kind==='delete-award') {
-    const a=state.awards.find(x=>x.id===Number(id)); if(!a) return;
+    const a=state.awards.find(x=>x.id===Number(id))||historyData?.items.find(x=>x.id===Number(id)); if(!a) return;
     title='Delete points'; submit='Delete points';
     content='<input type="hidden" name="id" value="'+a.id+'"><p>Remove the '+a.points+' points for <strong>'+esc(a.activity)+'</strong>? Both scores will update.</p>';
   } else {
@@ -187,8 +194,10 @@ function loadImage(file) {
   });
 }
 async function fileToJpeg(file) {
-  if(!file.type.startsWith('image/')) throw new Error('Choose a photo.');
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP, or GIF photo.');
+  if(file.size>20*1024*1024) throw new Error('Choose a photo smaller than 20 MB.');
   const img=await loadImage(file);
+  if(!img.width||!img.height||img.width*img.height>40_000_000||Math.max(img.width,img.height)>12000) throw new Error('Choose a photo with smaller dimensions.');
   const scale=Math.min(1, 1200/Math.max(img.width, img.height));
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1, Math.round(img.width*scale));
@@ -216,7 +225,11 @@ async function saveTheme(patch, message) {
 }
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('button'); if(!btn) return;
-  if(btn.dataset.page) { page=btn.dataset.page; render(); window.scrollTo(0,0); return; }
+  if(btn.dataset.page) {
+    page=btn.dataset.page;
+    if(page==='history') { historyMonth=state.month; try { await loadHistory(historyMonth); } catch(err) { toast(err.message); } }
+    render(); window.scrollTo(0,0); return;
+  }
   const action=btn.dataset.action; if(!action) return;
   try {
     if(action==='retry-connect') { await connect(); }
@@ -224,6 +237,7 @@ document.addEventListener('click',async e=>{
     else if(action==='demo') { state=await api('demo',{}); page='dashboard'; render(); }
     else if(action==='logout') { state=await api('logout',{}); closeModal(); page='dashboard'; render(); }
     else if(action==='demo-switch') { state=await api('demo-switch',{}); render(); }
+    else if(action==='history-more') { await loadHistory(historyMonth,true); render(); }
     else if(['award','activity','reward','add-category'].includes(action)) showModal(action);
     else if(['edit-activity','delete-activity','edit-award','delete-award'].includes(action)) showModal(action, btn.dataset.id);
     else if(action==='rename-category'||action==='delete-category') showModal(action, btn.dataset.category);
@@ -236,7 +250,7 @@ document.addEventListener('click',async e=>{
   } catch(err) { toast(err.message); }
 });
 document.addEventListener('change',async e=>{
-  if(e.target.id==='month-filter') { historyMonth=e.target.value; render(); }
+  if(e.target.id==='month-filter') { historyMonth=e.target.value; try { await loadHistory(historyMonth); } catch(err) { toast(err.message); } render(); }
   if(e.target.id==='task') {
     const custom=e.target.value==='custom', task=state.activities.find(a=>a.id===Number(e.target.value));
     const box=document.querySelector('#custom-name'), activity=document.querySelector('#activity');
@@ -280,6 +294,7 @@ document.addEventListener('submit',async e=>{
       const routes={activity:'activity','edit-activity':'activity-update','delete-activity':'activity-delete','add-category':'category','rename-category':'category-rename','delete-category':'category-delete','edit-award':'award-update','delete-award':'award-delete'};
       state=await api(routes[kind], data);
     }
+    if(page==='history'&&['edit-award','delete-award'].includes(kind)) await loadHistory(historyMonth);
     closeModal(); render();
     if(kind!=='auth') {
       const saved={award:'Points sent 💗',activity:'Activity saved for both of you.','edit-activity':'Activity saved for both of you.','delete-activity':'Activity removed for both of you.','add-category':'Category added for both of you.','rename-category':'Category renamed for both of you.','delete-category':'Category removed for both of you.','edit-award':'Points updated for both of you.','delete-award':'Points removed for both of you.',reward:'Suggestion sent.'};
@@ -308,7 +323,11 @@ async function refreshSharedState() {
   if(!state.user || overlay.innerHTML || document.hidden || document.activeElement?.matches('input,textarea,select')) return;
   try {
     const next=await api('state');
-    if(JSON.stringify(next)!==JSON.stringify(state)) { state=next; render(); }
+    if(JSON.stringify(next)!==JSON.stringify(state)) {
+      state=next;
+      if(page==='history') await loadHistory(historyMonth).catch(()=>{});
+      render();
+    }
   } catch {}
 }
 setInterval(refreshSharedState,15000);

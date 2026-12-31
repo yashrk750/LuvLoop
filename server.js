@@ -18,7 +18,17 @@ const server = http.createServer(async (req, res) => {
   const file = files[url.pathname];
   if (!file) { res.writeHead(404); res.end('Not found'); return; }
   try {
-    res.writeHead(200, { 'Content-Type': file[1] });
+    const headers = {
+      'Content-Type': file[1],
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'Cross-Origin-Resource-Policy': 'same-origin'
+    };
+    if ((req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+    res.writeHead(200, headers);
     let content = readFileSync(path.join(root, file[0]));
     if (url.pathname === '/') {
       const hostname = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000';

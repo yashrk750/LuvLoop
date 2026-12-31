@@ -19,7 +19,7 @@ Create an account on the sign-in screen. The first partner receives an invite co
 
 The database is created automatically at `data/luvloop.sqlite`. It stores accounts, hashed passwords, sessions, activities, awards and reward responses. The data folder is excluded from Git. Keep a backup of the database if you need the history.
 
-The demo creates a separate sample couple. Use **Switch partner** to try both sides. Demo data is separate from registered accounts.
+The demo creates a separate sample couple. Use **Switch partner** to try both sides. Demo data is separate from registered accounts and becomes eligible for cleanup after 24 hours; cleanup runs on later app requests. Demo, login, and registration requests have server-side rate limits.
 
 ## Use on two phones
 
@@ -33,7 +33,7 @@ The default server listens on the local computer only. For a temporary trusted W
 
 The first API request creates the `luvloop` schema and starter activities in Postgres. The database role needs permission to create that schema. Use separate databases or branches for preview and production if you want separate data.
 
-Local SQLite data is not automatically uploaded or migrated to Postgres. Existing local accounts will not appear in the hosted database. This project has no password-reset email.
+Local SQLite data is not automatically uploaded or migrated to Postgres. Existing local accounts will not appear in the hosted database. This project has no password-reset email or email verification yet.
 
 For a non-Vercel Node host with persistent storage, set `LUVLOOP_DATA_DIR` to the persistent directory, `PORT` to the host-provided port, `HOST` to `0.0.0.0`, and `COOKIE_SECURE=1` when served over HTTPS.
 
@@ -41,7 +41,11 @@ For a non-Vercel Node host with persistent storage, set `LUVLOOP_DATA_DIR` to th
 
 The starter list comes from `activities.csv` when the database is first created. Editing the CSV afterward does not change existing database rows. Add or edit activities from the website. Awards preserve their original values.
 
-Awards are 2–60 points, with required activity details. Only the other partner can award points. Tasks can repeat without a daily limit. Monthly scores use UTC and reset on the first. Previous scores remain in history. Both partners win a tie with points. Reward suggestions are optional and can be accepted or declined.
+Awards are 2–60 points, with required activity details. Only the other partner can award points. Tasks can repeat without a daily limit. Monthly scores use UTC and reset on the first. Previous scores remain in history, loaded 50 entries at a time. Both partners win a tie with points. Reward suggestions are optional and can be accepted or declined.
+
+## Security notes
+
+Passwords are stored as salted scrypt hashes. Session cookies are HttpOnly and SameSite; hosted cookies use Secure. Vercel responses set a Content Security Policy and other browser security headers. Mutating requests with an Origin header must match the site host. Public demo, login, and registration routes are rate limited using hashed client identifiers in the database. Old demo couples and expired sessions are cleaned up periodically.
 
 ## Files
 
