@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">LuvLoop</string>
+    <string name="widget_description">Monthly scores for your shared LuvLoop space</string>
+</resources>

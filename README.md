@@ -48,6 +48,12 @@ Awards are 2–60 points, with required activity details. Only the other partner
 
 While open, LuvLoop checks for shared changes every 15 seconds and shows in-app alerts for a partner joining, giving points, or responding to a reward. Phone push notifications work after VAPID environment variables are configured and each person turns them on from **Settings → Notifications** on each device. Push permission is requested only after that button is pressed.
 
+## Android score widget
+
+The `android-widget` folder contains a native Android companion project. It signs in against the hosted LuvLoop API, encrypts its session cookie with Android Keystore, and displays both partners' monthly scores. Open that folder in Android Studio, install Android SDK 36 when prompted, let Gradle sync, run the app on a device, and sign in. Then long-press the Android home screen, choose **Widgets → LuvLoop**, and place the score card. Android refreshes the widget periodically (about every 15 minutes, subject to system scheduling). Its **Refresh** control requests an immediate update. Tapping the card opens `https://luvloop-me.vercel.app`.
+
+Deploy the updated website API before connecting the companion. The widget signs in separately from the browser. To build a debug APK from the `android-widget` folder on Windows, use `.\gradlew.bat :app:assembleDebug` with the Android SDK and JDK configured. The APK is written under `app/build/outputs/apk/debug/`.
+
 ## Security notes
 
 Passwords are stored as salted scrypt hashes. Session cookies are HttpOnly and SameSite; hosted cookies use Secure. Vercel responses set a Content Security Policy and other browser security headers. Mutating requests with an Origin header must match the site host. Public demo, login, and registration routes are rate limited using hashed client identifiers in the database. Old demo couples and expired sessions are cleaned up periodically.
