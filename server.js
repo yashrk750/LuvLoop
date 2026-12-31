@@ -8,6 +8,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/android-release.json': ['android-release.json', 'application/json; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/logo.png': ['logo.png', 'image/png'],
   '/link-preview.png': ['link-preview.png', 'image/png'],

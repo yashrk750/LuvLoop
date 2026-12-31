@@ -24,10 +24,16 @@ public final class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileChoice;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.atomic.AtomicBoolean checkingAlerts = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final Runnable checkAlerts = new Runnable() {
         @Override public void run() {
-            if (NativeAlerts.enabled(MainActivity.this)) new Thread(() -> NativeAlerts.check(getApplicationContext())).start();
-            handler.postDelayed(this, 30000);
+            if (NativeAlerts.enabled(MainActivity.this) && checkingAlerts.compareAndSet(false, true)) {
+                new Thread(() -> {
+                    try { NativeAlerts.check(getApplicationContext()); }
+                    finally { checkingAlerts.set(false); }
+                }).start();
+            }
+            handler.postDelayed(this, 8000);
         }
     };
 
@@ -51,7 +57,12 @@ public final class MainActivity extends Activity {
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " LuvLoopAndroid/1");
+        long versionCode = 0;
+        try {
+            android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            versionCode = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " LuvLoopAndroid/1 LuvLoopVersion/" + versionCode);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();

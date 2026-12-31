@@ -18,6 +18,33 @@ const art = () => '<svg class="art" viewBox="0 0 440 310" aria-hidden="true" xml
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state = {user:null}, page = 'dashboard', authMode = 'login', historyMonth = '', historyData = null;
 const app = document.querySelector('#app'), overlay = document.querySelector('#overlay');
+async function checkAndroidRelease() {
+  const agent = navigator.userAgent;
+  if (!agent.includes('LuvLoopAndroid/')) return;
+  const installed = Number(agent.match(/LuvLoopVersion\/(\d+)/)?.[1] || 0);
+  try {
+    const response = await fetch('/android-release.json', {cache:'no-store'});
+    if (!response.ok) return;
+    const release = await response.json();
+    if (!Number.isSafeInteger(release.versionCode) || release.versionCode <= installed) return;
+    const banner = document.querySelector('#app-update');
+    const title = document.createElement('strong');
+    title.textContent = '💗 LuvLoop ' + String(release.versionName || '') + ' is available';
+    const message = document.createElement('span');
+    message.textContent = ' A newer Android app is ready for you.';
+    banner.append(title, message);
+    try {
+      const url = new URL(release.releaseUrl);
+      if (url.protocol === 'https:') {
+        const link = document.createElement('a');
+        link.href = url.href; link.textContent = 'View update';
+        banner.append(link);
+      }
+    } catch { /* Release link has not been published yet. */ }
+    banner.hidden = false;
+  } catch { /* The app can still be used when the release check is offline. */ }
+}
+void checkAndroidRelease();
 async function api(route, data) {
   const response = await fetch('/api/'+route, data === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   let result;
