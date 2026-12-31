@@ -146,9 +146,11 @@ function customize() {
   return '<section class="panel prose"><h2>Make it yours</h2><p class="muted">Your palette and photos are shared with your partner. Each palette changes the page, navigation, cards, and score accents.</p></section><div class="section-head"><h2>Color palette</h2></div><div class="swatches">'+swatch('rose','Rose','Berry · blush')+swatch('magenta','Magenta','Raspberry · orchid')+swatch('plum','Plum','Dark · lilac')+swatch('sunset','Sunset','Amber · teal')+'</div><div class="section-head"><h2>Photos</h2></div><div class="photo-grid">'+photoCard('page','Page background',state.theme?.page)+photoCard('hero','Home highlight',state.theme?.hero)+'</div><div class="toolbar"><button class="quiet" data-action="theme-reset">Reset look</button></div>';
 }
 function settings() {
-  const notificationCopy=!state.push?.available?'Phone notifications need VAPID keys configured on the server. In-app alerts still appear while LuvLoop is open.':state.push.subscribed?'This device will receive alerts when your partner gives points, joins, or responds to a reward.':'Turn on this device to receive alerts when LuvLoop is closed.';
-  const notificationAction=state.push?.available?(state.push.subscribed?'<button class="quiet" data-action="notifications-disable">Turn off on this device</button>':'<button class="secondary" data-action="notifications-enable">Turn on phone notifications</button>'):'';
-  return '<div class="panel"><h2>Account</h2><p class="muted">'+esc(state.user.name)+' · '+(state.user.demo?'Demo account':'Private account')+'</p><div class="toolbar"><button class="secondary" data-action="logout">'+icon('logout')+' Sign out</button></div></div><div class="section-head"><h2>Notifications</h2></div><section class="panel prose"><h3>Phone alerts</h3><p class="muted">'+notificationCopy+'</p><div class="toolbar">'+notificationAction+'</div></section><div class="section-head"><h2>Scoring rules</h2></div><div class="panel"><p>Only your partner can give you points. Each award is 2–60 points and requires an activity note. Tasks can repeat with no daily limit.</p><p class="muted">Scores reset each month in UTC. Ties with points make both partners winners. Reward suggestions are optional and require mutual agreement. Activity lists and the look of your space are shared.</p></div>';
+  const androidApp=navigator.userAgent.includes('LuvLoopAndroid/');
+  const notificationCopy=androidApp?'Manage Android alerts for points, partner joins and rewards. Background checks follow Android’s schedule.':!state.push?.available?'Phone notifications need VAPID keys configured on the server. In-app alerts still appear while LuvLoop is open.':state.push.subscribed?'This device will receive alerts when your partner gives points, joins, or responds to a reward.':'Turn on this device to receive alerts when LuvLoop is closed.';
+  const notificationAction=androidApp?'<button class="secondary" data-action="android-notifications">Manage Android notifications</button>':state.push?.available?(state.push.subscribed?'<button class="quiet" data-action="notifications-disable">Turn off on this device</button>':'<button class="secondary" data-action="notifications-enable">Turn on phone notifications</button>'):'';
+  const widgetSettings=androidApp?'<div class="section-head"><h2>Home-screen widget</h2></div><section class="panel prose"><h3>LuvLoop score widget</h3><p class="muted">Add the monthly scoreboard to your home screen. Your shared palette and photos will follow the widget.</p><div class="toolbar"><button class="secondary" data-action="android-widget">Widget setup</button></div></section>':'';
+  return '<div class="panel"><h2>Account</h2><p class="muted">'+esc(state.user.name)+' · '+(state.user.demo?'Demo account':'Private account')+'</p><div class="toolbar"><button class="secondary" data-action="logout">'+icon('logout')+' Sign out</button></div></div>'+widgetSettings+'<div class="section-head"><h2>Notifications</h2></div><section class="panel prose"><h3>Phone alerts</h3><p class="muted">'+notificationCopy+'</p><div class="toolbar">'+notificationAction+'</div></section><div class="section-head"><h2>Scoring rules</h2></div><div class="panel"><p>Only your partner can give you points. Each award is 2–60 points and requires an activity note. Tasks can repeat with no daily limit.</p><p class="muted">Scores reset each month in UTC. Ties with points make both partners winners. Reward suggestions are optional and require mutual agreement. Activity lists and the look of your space are shared.</p></div>';
 }
 function applyTheme() {
   const theme=state.user ? (state.theme||{}) : {};
@@ -238,6 +240,7 @@ async function fileToJpeg(file) {
 async function saveTheme(patch, message) {
   state=await api('theme', patch);
   render();
+  if(navigator.userAgent.includes('LuvLoopAndroid/')) location.href='luvloop-app://theme';
   toast(message);
 }
 function decodeApplicationKey(encoded) {
@@ -280,11 +283,13 @@ document.addEventListener('click',async e=>{
     if(action==='retry-connect') { await connect(); }
     else if(action==='auth-switch') { authMode=authMode==='login'?'register':'login'; render(); }
     else if(action==='demo') { state=await api('demo',{}); page='dashboard'; render(); }
-    else if(action==='logout') { state=await api('logout',{}); closeModal(); page='dashboard'; render(); }
+    else if(action==='logout') { state=await api('logout',{}); if(navigator.userAgent.includes('LuvLoopAndroid/')) location.href='luvloop-app://signout'; closeModal(); page='dashboard'; render(); }
     else if(action==='demo-switch') { state=await api('demo-switch',{}); render(); }
     else if(action==='history-more') { await loadHistory(historyMonth,true); render(); }
     else if(action==='notifications-enable') await enablePhoneNotifications();
     else if(action==='notifications-disable') await disablePhoneNotifications();
+    else if(action==='android-widget') location.href='luvloop-app://widget';
+    else if(action==='android-notifications') location.href='luvloop-app://notifications';
     else if(['award','activity','reward','add-category'].includes(action)) showModal(action);
     else if(['edit-activity','delete-activity','edit-award','delete-award'].includes(action)) showModal(action, btn.dataset.id);
     else if(action==='rename-category'||action==='delete-category') showModal(action, btn.dataset.category);

@@ -55,6 +55,12 @@ final class WidgetApi {
         }
         int userId = user.getInt("id");
         ScoreSnapshot result = new ScoreSnapshot();
+        JSONObject theme = root.optJSONObject("theme");
+        if (theme != null) {
+            result.accent = theme.optString("accent", "rose");
+            result.photo = theme.isNull("photo") ? null : theme.optString("photo", null);
+            result.themeUpdated = theme.optLong("updated", 0);
+        }
         result.month = formatMonth(root.optString("month", ""));
         result.userName = user.optString("name", "You");
         result.userScore = scoreById.getOrDefault(userId, 0);
@@ -73,6 +79,27 @@ final class WidgetApi {
                 result.userScore == result.partnerScore ? "It’s a tie!" :
                         (result.userScore > result.partnerScore ? result.userName : result.partnerName) + " is leading";
         return result;
+    }
+
+    static JSONObject notifications(String cookie, Long after) throws Exception {
+        HttpURLConnection connection = open("/api/widget-notifications" + (after == null ? "" : "?after=" + after), "GET", cookie);
+        int status = connection.getResponseCode();
+        String response = read(status >= 400 ? connection.getErrorStream() : connection.getInputStream());
+        connection.disconnect();
+        if (status < 200 || status >= 300) throw apiError(response, "Could not check notifications.");
+        return new JSONObject(response);
+    }
+
+    static android.graphics.Bitmap themePhoto(String cookie, String slot, long updated) {
+        try {
+            HttpURLConnection connection = open("/api/theme-image/" + slot + "/" + updated, "GET", cookie);
+            if (connection.getResponseCode() != 200) { connection.disconnect(); return null; }
+            android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+            options.inSampleSize = 2;
+            try (InputStream input = connection.getInputStream()) {
+                return android.graphics.BitmapFactory.decodeStream(input, null, options);
+            } finally { connection.disconnect(); }
+        } catch (Exception error) { return null; }
     }
 
     private static HttpURLConnection open(String path, String method, String cookie) throws Exception {
@@ -108,7 +135,8 @@ final class WidgetApi {
     }
 
     static final class ScoreSnapshot {
-        String month, userName, partnerName, leader;
+        String month, userName, partnerName, leader, accent = "rose", photo;
+        long themeUpdated;
         int userScore, partnerScore;
     }
 }

@@ -121,6 +121,7 @@ public final class WidgetSettingsActivity extends Activity {
         Button signOut = new Button(this);
         signOut.setText("Sign out of widget");
         signOut.setOnClickListener(view -> {
+            NativeAlerts.disable(this);
             SessionStore.clear(this);
             WidgetUpdater.update(this, null, "Open LuvLoop and sign in to connect this widget.");
             showLogin();

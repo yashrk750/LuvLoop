@@ -50,9 +50,9 @@ While open, LuvLoop checks for shared changes every 15 seconds and shows in-app 
 
 ## Android app and score widget
 
-The `android-widget` project opens the full hosted LuvLoop website inside the Android app. The **Widget setup** button opens the widget sign-in screen. Sign in there with your own LuvLoop account, then long-press the home screen, choose **Widgets → LuvLoop**, and place the score card. Android refreshes the widget periodically, about every 15 minutes subject to system scheduling. Its **Refresh** control requests an immediate update. Tapping the card opens the app.
+The `android-widget` project opens the full hosted LuvLoop website inside the Android app. Sign in and open **Settings → Widget setup**, then long-press the home screen, choose **Widgets → LuvLoop**, and place the score card. The widget follows the shared palette and background photo. Android refreshes it periodically, about every 15 minutes subject to system scheduling. Its **Refresh** control requests an immediate update. Tapping the card opens the app.
 
-Deploy the website API with `/api/widget-state` before connecting the widget. The widget signs in separately from the website inside the app. The embedded website supports photo selection, but browser push notifications require a separate Android notification integration. To build a debug APK from the `android-widget` folder on Windows, use `.\gradlew.bat :app:assembleDebug` with the Android SDK and JDK configured. The APK is written under `app/build/outputs/apk/debug/`.
+Deploy the updated website and API before connecting the widget. **Settings → Manage Android notifications** opens the native notification screen and uses the signed-in LuvLoop account. Android checks for new alerts every 30 seconds while the app is open and periodically in the background, subject to system scheduling. To build a debug APK from the `android-widget` folder on Windows, use `.\gradlew.bat :app:assembleDebug` with the Android SDK and JDK configured. The APK is written under `app/build/outputs/apk/debug/`.
 
 ## Security notes
 

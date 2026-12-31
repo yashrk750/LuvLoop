@@ -6,7 +6,8 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ValueCallback;
@@ -14,15 +15,21 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
+import android.webkit.CookieManager;
 
 public final class MainActivity extends Activity {
     private static final int PICK_PHOTO = 601;
     private WebView web;
     private ValueCallback<Uri[]> fileChoice;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable checkAlerts = new Runnable() {
+        @Override public void run() {
+            if (NativeAlerts.enabled(MainActivity.this)) new Thread(() -> NativeAlerts.check(getApplicationContext())).start();
+            handler.postDelayed(this, 30000);
+        }
+    };
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -41,28 +48,43 @@ public final class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), 0, dp(8), 0);
-        TextView title = new TextView(this);
-        title.setText("LuvLoop");
-        title.setTextColor(Color.rgb(141, 32, 74));
-        title.setTextSize(18);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button widget = new Button(this);
-        widget.setText("Widget setup");
-        widget.setTextColor(Color.rgb(141, 32, 74));
-        widget.setOnClickListener(view -> startActivity(new Intent(this, WidgetSettingsActivity.class)));
-        bar.addView(widget, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " LuvLoopAndroid/1");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if ("luvloop-app".equalsIgnoreCase(uri.getScheme())) {
+                    if ("signout".equals(uri.getHost())) {
+                        SessionStore.clear(MainActivity.this);
+                        NativeAlerts.disable(MainActivity.this);
+                        WidgetUpdater.update(MainActivity.this, null, "Open LuvLoop and sign in to connect this widget.");
+                        return true;
+                    }
+                    if ("theme".equals(uri.getHost())) {
+                        new Thread(() -> WidgetUpdater.refresh(getApplicationContext())).start();
+                        return true;
+                    }
+                    if ("widget".equals(uri.getHost()) || "notifications".equals(uri.getHost())) {
+                        try {
+                            String cookies = CookieManager.getInstance().getCookie(WidgetApi.BASE_URL);
+                            boolean connected = false;
+                            if (cookies != null) {
+                                for (String part : cookies.split(";")) {
+                                    String cookie = part.trim();
+                                    if (cookie.startsWith("luvloop=")) { SessionStore.save(MainActivity.this, cookie); connected = true; }
+                                }
+                            }
+                            if (!connected) { Toast.makeText(MainActivity.this, "Please sign in to LuvLoop again.", Toast.LENGTH_SHORT).show(); return true; }
+                            Intent destination = new Intent(MainActivity.this, "notifications".equals(uri.getHost()) ? NotificationsActivity.class : WidgetSettingsActivity.class);
+                            startActivity(destination);
+                        } catch (Exception error) {
+                            Toast.makeText(MainActivity.this, "Please sign in to LuvLoop again.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                    return true;
+                }
                 if ("https".equalsIgnoreCase(uri.getScheme()) && "luvloop-me.vercel.app".equalsIgnoreCase(uri.getHost())) return false;
                 if ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
@@ -91,6 +113,17 @@ public final class MainActivity extends Activity {
             fileChoice.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
             fileChoice = null;
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        handler.post(checkAlerts);
+        if (SessionStore.read(this) != null) new Thread(() -> WidgetUpdater.refresh(getApplicationContext())).start();
+    }
+
+    @Override protected void onPause() {
+        handler.removeCallbacks(checkAlerts);
+        super.onPause();
     }
 
     @Override protected void onSaveInstanceState(Bundle outState) {
