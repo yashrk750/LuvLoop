@@ -7,6 +7,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/luvloop_launcher"
+        android:logo="@drawable/luvloop_icon_art"
         android:roundIcon="@drawable/luvloop_launcher"
         android:label="LuvLoop"
         android:theme="@style/AppTheme"
