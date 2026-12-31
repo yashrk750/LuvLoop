@@ -10,7 +10,8 @@ const files = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/logo.png': ['logo.png', 'image/png'],
-  '/link-preview.png': ['link-preview.png', 'image/png']
+  '/link-preview.png': ['link-preview.png', 'image/png'],
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8']
 };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

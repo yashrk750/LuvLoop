@@ -32,6 +32,21 @@ function toast(message) {
   const el = document.querySelector('#toast'); el.textContent = message; el.style.display = 'block';
   clearTimeout(toast.timer); toast.timer = setTimeout(() => el.style.display = 'none', 3200);
 }
+function sharedNotification(previous, next) {
+  if (!previous.user || !next.user || previous.user.id !== next.user.id) return '';
+  const oldPartnerIds=new Set((previous.partners||[]).map(person=>String(person.id)));
+  const joined=(next.partners||[]).find(person=>String(person.id)!==String(next.user.id)&&!oldPartnerIds.has(String(person.id)));
+  if(joined) return joined.name+' joined your LuvLoop space 💕';
+  const oldAwardIds=new Set((previous.awards||[]).map(award=>String(award.id)));
+  const award=(next.awards||[]).find(item=>!oldAwardIds.has(String(item.id))&&String(item.receiver_id)===String(next.user.id));
+  if(award) return award.giver+' gave you '+award.points+' points for '+award.activity+' 💗';
+  const oldRewards=new Map((previous.rewards||[]).map(reward=>[String(reward.id),reward]));
+  const reward=(next.rewards||[]).find(item=>!oldRewards.has(String(item.id))&&String(item.proposer_id)!==String(next.user.id));
+  if(reward) return 'Your partner suggested a reward 💝';
+  const response=(next.rewards||[]).find(item=>oldRewards.has(String(item.id))&&oldRewards.get(String(item.id)).status!==item.status&&String(item.proposer_id)===String(next.user.id));
+  if(response) return response.status==='accepted'?'Your partner accepted the reward suggestion 💞':'Your partner declined the reward suggestion';
+  return '';
+}
 function field(label,name,type='text',placeholder='',extra='') {
   return '<div class="field"><label for="'+name+'">'+label+'</label><input id="'+name+'" name="'+name+'" type="'+type+'" placeholder="'+esc(placeholder)+'" '+extra+'></div>';
 }
@@ -131,7 +146,9 @@ function customize() {
   return '<section class="panel prose"><h2>Make it yours</h2><p class="muted">Your palette and photos are shared with your partner. Each palette changes the page, navigation, cards, and score accents.</p></section><div class="section-head"><h2>Color palette</h2></div><div class="swatches">'+swatch('rose','Rose','Berry · blush')+swatch('magenta','Magenta','Raspberry · orchid')+swatch('plum','Plum','Dark · lilac')+swatch('sunset','Sunset','Amber · teal')+'</div><div class="section-head"><h2>Photos</h2></div><div class="photo-grid">'+photoCard('page','Page background',state.theme?.page)+photoCard('hero','Home highlight',state.theme?.hero)+'</div><div class="toolbar"><button class="quiet" data-action="theme-reset">Reset look</button></div>';
 }
 function settings() {
-  return '<div class="panel"><h2>Account</h2><p class="muted">'+esc(state.user.name)+' · '+(state.user.demo?'Demo account':'Private account')+'</p><div class="toolbar"><button class="secondary" data-action="logout">'+icon('logout')+' Sign out</button></div></div><div class="section-head"><h2>Scoring rules</h2></div><div class="panel"><p>Only your partner can give you points. Each award is 2–60 points and requires an activity note. Tasks can repeat with no daily limit.</p><p class="muted">Scores reset each month in UTC. Ties with points make both partners winners. Reward suggestions are optional and require mutual agreement. Activity lists and the look of your space are shared.</p></div>';
+  const notificationCopy=!state.push?.available?'Phone notifications need VAPID keys configured on the server. In-app alerts still appear while LuvLoop is open.':state.push.subscribed?'This device will receive alerts when your partner gives points, joins, or responds to a reward.':'Turn on this device to receive alerts when LuvLoop is closed.';
+  const notificationAction=state.push?.available?(state.push.subscribed?'<button class="quiet" data-action="notifications-disable">Turn off on this device</button>':'<button class="secondary" data-action="notifications-enable">Turn on phone notifications</button>'):'';
+  return '<div class="panel"><h2>Account</h2><p class="muted">'+esc(state.user.name)+' · '+(state.user.demo?'Demo account':'Private account')+'</p><div class="toolbar"><button class="secondary" data-action="logout">'+icon('logout')+' Sign out</button></div></div><div class="section-head"><h2>Notifications</h2></div><section class="panel prose"><h3>Phone alerts</h3><p class="muted">'+notificationCopy+'</p><div class="toolbar">'+notificationAction+'</div></section><div class="section-head"><h2>Scoring rules</h2></div><div class="panel"><p>Only your partner can give you points. Each award is 2–60 points and requires an activity note. Tasks can repeat with no daily limit.</p><p class="muted">Scores reset each month in UTC. Ties with points make both partners winners. Reward suggestions are optional and require mutual agreement. Activity lists and the look of your space are shared.</p></div>';
 }
 function applyTheme() {
   const theme=state.user ? (state.theme||{}) : {};
@@ -223,6 +240,34 @@ async function saveTheme(patch, message) {
   render();
   toast(message);
 }
+function decodeApplicationKey(encoded) {
+  const padded=encoded+'='.repeat((4-encoded.length%4)%4);
+  const raw=atob(padded.replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(raw,char=>char.charCodeAt(0));
+}
+async function enablePhoneNotifications() {
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) throw new Error('This browser does not support phone notifications.');
+  if(Notification.permission==='denied') throw new Error('Notifications are blocked in this browser. Allow them in browser settings, then try again.');
+  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(permission!=='granted') throw new Error('Allow notifications to turn them on for LuvLoop.');
+  const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription) subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeApplicationKey(state.push.publicKey)});
+  state=await api('push-subscribe',subscription.toJSON());
+  render();
+  toast('Phone notifications are on for this device 💗');
+}
+async function disablePhoneNotifications() {
+  const registration=await navigator.serviceWorker.getRegistration('/');
+  const subscription=await registration?.pushManager.getSubscription();
+  if(subscription) {
+    await api('push-unsubscribe',{endpoint:subscription.endpoint});
+    await subscription.unsubscribe();
+  }
+  state=await api('state');
+  render();
+  toast('Phone notifications are off for this device.');
+}
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('button'); if(!btn) return;
   if(btn.dataset.page) {
@@ -238,6 +283,8 @@ document.addEventListener('click',async e=>{
     else if(action==='logout') { state=await api('logout',{}); closeModal(); page='dashboard'; render(); }
     else if(action==='demo-switch') { state=await api('demo-switch',{}); render(); }
     else if(action==='history-more') { await loadHistory(historyMonth,true); render(); }
+    else if(action==='notifications-enable') await enablePhoneNotifications();
+    else if(action==='notifications-disable') await disablePhoneNotifications();
     else if(['award','activity','reward','add-category'].includes(action)) showModal(action);
     else if(['edit-activity','delete-activity','edit-award','delete-award'].includes(action)) showModal(action, btn.dataset.id);
     else if(action==='rename-category'||action==='delete-category') showModal(action, btn.dataset.category);
@@ -324,9 +371,11 @@ async function refreshSharedState() {
   try {
     const next=await api('state');
     if(JSON.stringify(next)!==JSON.stringify(state)) {
+      const alert=sharedNotification(state,next);
       state=next;
       if(page==='history') await loadHistory(historyMonth).catch(()=>{});
       render();
+      if(alert) toast(alert);
     }
   } catch {}
 }

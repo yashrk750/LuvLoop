@@ -29,7 +29,8 @@ The default server listens on the local computer only. For a temporary trusted W
 
 1. Create or connect a dedicated Postgres database, for example through the Neon integration in Vercel Marketplace.
 2. In the Vercel project, add the database connection string as `DATABASE_URL` under **Settings → Environment Variables**. Select the environments you intend to deploy. Keep the value private.
-3. Set the project root to this LuvLoop folder if the repository contains other folders. Use the included `vercel.json` and redeploy the updated code.
+3. To enable phone push notifications, generate a VAPID pair with `npx web-push generate-vapid-keys`. Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` under **Settings → Environment Variables** for Production. Use `https://luvloop-me.vercel.app` as the subject, keep the private key secret, and redeploy.
+4. Set the project root to this LuvLoop folder if the repository contains other folders. Use the included `vercel.json` and redeploy the updated code.
 
 The first API request creates the `luvloop` schema and starter activities in Postgres. The database role needs permission to create that schema. Use separate databases or branches for preview and production if you want separate data.
 
@@ -42,6 +43,10 @@ For a non-Vercel Node host with persistent storage, set `LUVLOOP_DATA_DIR` to th
 The starter list comes from `activities.csv` when the database is first created. Editing the CSV afterward does not change existing database rows. Add or edit activities from the website. Awards preserve their original values.
 
 Awards are 2–60 points, with required activity details. Only the other partner can award points. Tasks can repeat without a daily limit. Monthly scores use UTC and reset on the first. Previous scores remain in history, loaded 50 entries at a time. Both partners win a tie with points. Reward suggestions are optional and can be accepted or declined.
+
+## Notifications
+
+While open, LuvLoop checks for shared changes every 15 seconds and shows in-app alerts for a partner joining, giving points, or responding to a reward. Phone push notifications work after VAPID environment variables are configured and each person turns them on from **Settings → Notifications** on each device. Push permission is requested only after that button is pressed.
 
 ## Security notes
 
