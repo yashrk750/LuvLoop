@@ -9,7 +9,8 @@ const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
-  '/logo.png': ['logo.png', 'image/png']
+  '/logo.png': ['logo.png', 'image/png'],
+  '/link-preview.png': ['link-preview.png', 'image/png']
 };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -18,7 +19,13 @@ const server = http.createServer(async (req, res) => {
   if (!file) { res.writeHead(404); res.end('Not found'); return; }
   try {
     res.writeHead(200, { 'Content-Type': file[1] });
-    res.end(readFileSync(path.join(root, file[0])));
+    let content = readFileSync(path.join(root, file[0]));
+    if (url.pathname === '/') {
+      const hostname = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000';
+      const protocol = req.headers['x-forwarded-proto'] || 'http';
+      content = Buffer.from(content.toString('utf8').replaceAll('__LUVLOOP_ORIGIN__', protocol + '://' + hostname));
+    }
+    res.end(content);
   } catch {
     res.end();
   }
